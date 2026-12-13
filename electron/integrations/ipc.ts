@@ -7,7 +7,7 @@ import { cancelJob, listJobs } from './jobs'
 import { callToolForAgent, connectServer, disconnectServer, listServers, removeServer, saveServer, signOut, startToolCall } from './mcp'
 import { elevenLabsState, listVoices, music, setElevenLabsKey, soundEffect, speak, transcribe } from './elevenlabs'
 import { importUrl, reveal } from './media'
-import { chooseQwenTtsFolder, generateQwenTts, qwenTtsState } from './qwen-tts'
+import { chooseQwenTtsFolder, disconnectQwenTts, generateQwenTts, qwenTtsState } from './qwen-tts'
 import { bridgeState, regenerateToken, startBridge, stopBridge } from './server'
 import { forgetConversation, startAgentRun, stopAgentRun } from './ai/agent'
 import { attachmentContent, readAttachment, removeAttachment, saveAttachment } from './ai/attachments'
@@ -58,6 +58,7 @@ export function registerIntegrationIpc(isTrustedUrl: (url: string) => boolean) {
   handle(IPC.jobsCancel, (id: string) => cancelJob(String(id)))
   handle(IPC.qwenTtsState, qwenTtsState)
   handle(IPC.qwenTtsChooseFolder, chooseQwenTtsFolder)
+  handle(IPC.qwenTtsDisconnect, disconnectQwenTts)
   handle(IPC.qwenTtsGenerate, generateQwenTts)
 
   const provider = (id: unknown) => {

@@ -58,6 +58,7 @@ const integrations: IntegrationsAPI = {
   qwenTts: {
     state: () => invoke(IPC.qwenTtsState),
     chooseFolder: () => invoke(IPC.qwenTtsChooseFolder),
+    disconnect: () => invoke(IPC.qwenTtsDisconnect),
     generate: (request) => invoke(IPC.qwenTtsGenerate, request),
   },
   elevenlabs: {

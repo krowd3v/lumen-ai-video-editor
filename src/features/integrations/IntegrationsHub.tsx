@@ -19,13 +19,14 @@ import { useGenerate } from '@/features/assets/generate-store'
 import { LocalAgentsPane, ModelsPane } from './AiPanes'
 import { ComfyUIPane } from './ComfyUIPane'
 import { ElevenLabsPane } from './ElevenLabsPane'
+import { QwenTtsPane } from './QwenTtsPane'
 import { SkillsPane } from './SkillsPane'
 import { useIngest } from '@/project/ingest'
 import { IngestPane } from './IngestPane'
 import { Card, CopyField, IconTile, PaneHeader, STATUS_LABEL, StatusDot } from './parts'
 import { ToolList, ToolRunner } from './ToolRunner'
 
-type Selection = 'ai-models' | 'local-agents' | 'skills' | 'blender' | 'hyperframes' | 'comfyui' | 'elevenlabs' | 'agents' | 'ingest' | 'add' | `server:${string}` | `catalog:${string}`
+type Selection = 'ai-models' | 'local-agents' | 'skills' | 'blender' | 'hyperframes' | 'comfyui' | 'elevenlabs' | 'qwen-tts' | 'agents' | 'ingest' | 'add' | `server:${string}` | `catalog:${string}`
 
 export function IntegrationsHub() {
   const open = useIntegrations((s) => s.hubOpen)
@@ -65,6 +66,7 @@ function Sidebar({ selected, onSelect }: { selected: Selection; onSelect: (s: Se
   const servers = useIntegrations((s) => s.servers)
   const available = useIntegrations((s) => s.available)
   const eleven = useIntegrations((s) => s.elevenlabs)
+  const qwen = useIntegrations((s) => s.qwenTts)
   const comfy = useComfy((s) => s.status)
   const comfyWorkflows = useComfy((s) => s.workflows.length)
   const bridge = useBridge((s) => s.status)
@@ -128,6 +130,16 @@ function Sidebar({ selected, onSelect }: { selected: Selection; onSelect: (s: Se
         hint={eleven?.configured ? 'Connected' : 'Voice, transcripts, SFX, music'}
         status={eleven?.configured ? 'ready' : undefined}
       />
+      {qwen?.supported && (
+        <NavItem
+          active={selected === 'qwen-tts'}
+          onClick={() => onSelect('qwen-tts')}
+          icon={<IconTile tone="mcp" size="sm"><AudioLines /></IconTile>}
+          label="Qwen3-TTS"
+          hint={qwen.models.length ? `${qwen.models.length} local models` : 'Local voiceovers'}
+          status={qwen.models.length ? 'ready' : undefined}
+        />
+      )}
 
       <NavLabel>MCP servers</NavLabel>
       {configured.map((s) => (
@@ -228,6 +240,7 @@ function Detail({ selected, onSelect }: { selected: Selection; onSelect: (s: Sel
   if (selected === 'hyperframes') return <HyperFramesPane />
   if (selected === 'comfyui') return <ComfyUIPane />
   if (selected === 'elevenlabs') return <ElevenLabsPane />
+  if (selected === 'qwen-tts') return <QwenTtsPane openMcp={() => onSelect('agents')} />
   if (selected === 'agents') return <AgentsPane />
   if (selected === 'ingest') return <IngestPane />
   if (selected === 'add') return <AddServerPane onAdded={(id) => onSelect(`server:${id}`)} />

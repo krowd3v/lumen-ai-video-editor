@@ -28,6 +28,7 @@ const SECTION_OF: [RegExp, string][] = [
   [/^(find_repeated_takes|remove_speech|check_quality)$/, 'Smart edits'],
   [/^(get_storyboard|list_styles|apply_style|suggest_broll|get_brand_kit|apply_brand_kit)$/, 'Plan and style'],
   [/^comfyui_/, 'Generate and import'],
+  [/^(list_qwen_tts_voices|generate_qwen_voiceover)$/, 'Generate and import'],
 ]
 
 type Schema = {

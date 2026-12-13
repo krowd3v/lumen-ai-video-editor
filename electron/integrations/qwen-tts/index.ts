@@ -57,6 +57,11 @@ export async function chooseQwenTtsFolder(): Promise<QwenTtsState> {
   return { supported, folder, models }
 }
 
+export function disconnectQwenTts(): QwenTtsState {
+  if (supported) writeJson(SETTINGS, { folder: null })
+  return qwenTtsState()
+}
+
 export function stopQwenTts() {
   running?.abort()
 }
@@ -71,12 +76,13 @@ export function generateQwenTts(request: QwenTtsRequest): Job {
   if (instruction.length > QWEN_TTS_INSTRUCTION_LIMIT) throw new Error(`Use up to ${QWEN_TTS_INSTRUCTION_LIMIT} characters for the voice instructions.`)
   if (!QWEN_TTS_LANGUAGES.includes(request.language) || !QWEN_TTS_VOICES.includes(request.voice)) throw new Error('Choose a Qwen3-TTS language and speaker.')
   if (request.model === 'design-1.7b' && !instruction) throw new Error('Describe the voice you want to design.')
+  if (request.model === 'custom-0.6b' && instruction) throw new Error('Choose CustomVoice 1.7B to use delivery instructions.')
 
   const controller = new AbortController()
   running = controller
   const title = `Qwen3-TTS — ${text.replace(/\s+/g, ' ').slice(0, 40)}`
   const job = createJob('qwen-tts', title, () => controller.abort())
-  const req = { ...request, text, instruction: request.model === 'custom-0.6b' ? '' : instruction }
+  const req = { ...request, text, instruction }
   updateJob(job.id, { message: `Synthesizing locally with ${QWEN_TTS_MODELS[req.model]}…` })
   void synthesize(state.folder, req, job, controller.signal).catch((err) => {
     if (controller.signal.aborted) return

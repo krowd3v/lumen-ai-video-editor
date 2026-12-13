@@ -257,6 +257,7 @@ export const IPC = {
   elevenTranscribe: 'lumen:eleven:transcribe',
   qwenTtsState: 'lumen:qwen-tts:state',
   qwenTtsChooseFolder: 'lumen:qwen-tts:choose-folder',
+  qwenTtsDisconnect: 'lumen:qwen-tts:disconnect',
   qwenTtsGenerate: 'lumen:qwen-tts:generate',
   aiProviders: 'lumen:ai:providers',
   aiSetProvider: 'lumen:ai:set-provider',
@@ -344,6 +345,7 @@ export interface IntegrationsAPI {
   qwenTts: {
     state(): Promise<QwenTtsState>
     chooseFolder(): Promise<QwenTtsState>
+    disconnect(): Promise<QwenTtsState>
     generate(request: QwenTtsRequest): Promise<Job>
   }
   /** The Copilot's brains: model providers and the user's local agents. */

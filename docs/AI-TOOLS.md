@@ -1,6 +1,6 @@
 # Lumen AI tools
 
-Every AI that works in Lumen — the Copilot's API models, your own Claude Code or Codex, and any agent connected to Lumen's MCP server — uses this same set of **157 tools**. This page is generated from the tool registry ([`src/integrations/agent-tools.ts`](../src/integrations/agent-tools.ts) and [`src/integrations/tools/`](../src/integrations/tools)).
+Every AI that works in Lumen — the Copilot's API models, your own Claude Code or Codex, and any agent connected to Lumen's MCP server — uses this same set of **159 tools**. This page is generated from the tool registry ([`src/integrations/agent-tools.ts`](../src/integrations/agent-tools.ts) and [`src/integrations/tools/`](../src/integrations/tools)).
 
 - **Times:** the helper tools take seconds; editor commands take integer frames at the project's fps (see `get_project`).
 - **Pictures:** `get_frame`, `get_contact_sheet`, `get_media_frames` and `get_editor_screenshot` return an image block along with JSON — over MCP as `image` content, and to the Copilot's models as real images.
@@ -16,7 +16,7 @@ Every AI that works in Lumen — the Copilot's API models, your own Claude Code 
 - [Act](#act) — 11 tools
 - [Smart edits](#smart-edits) — 17 tools
 - [Plan and style](#plan-and-style) — 6 tools
-- [Generate and import](#generate-and-import) — 22 tools
+- [Generate and import](#generate-and-import) — 24 tools
 - [Timelines and footage](#timelines-and-footage) — 8 tools
 - [Record](#record) — 9 tools
 - [Web, files and skills](#web-files-and-skills) — 8 tools
@@ -789,6 +789,27 @@ Add a ComfyUI workflow to Lumen’s library so comfyui_run_workflow can run it: 
 | `json` | string | The workflow’s JSON |
 | `path` | string | Or: the absolute path of a .json or .png file |
 | `name` | string | What to call it (default: the file’s name) |
+
+### `list_qwen_tts_voices`
+
+List the installed local Qwen3-TTS models, preset speakers and languages. VoiceDesign creates a voice from a text description.
+
+_No parameters._
+
+### `generate_qwen_voiceover`
+
+Generate speech on this Mac with the connected Qwen3-TTS runtime. Adds a WAV to project media and places it on the Voice track by default. Call list_qwen_tts_voices for the available models and speakers.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `text` **(required)** | string | Narration to speak, up to 2000 characters |
+| `model` | `custom-0.6b` · `custom-1.7b` · `design-1.7b` | Installed model (default: CustomVoice 1.7B when available) |
+| `voice_id` | `Ryan` · `Aiden` · `Vivian` · `Serena` · `Uncle_Fu` · `Dylan` · `Eric` · `Ono_Anna` · `Sohee` | CustomVoice preset speaker (default: Ryan) |
+| `language` | `Auto` · `English` · `German` · `Chinese` · `Japanese` · `Korean` · `French` · `Italian` · `Portuguese` · `Russian` · `Spanish` | Language of the narration (default: Auto) |
+| `instruction` | string | Voice description for VoiceDesign, or optional delivery instructions for CustomVoice 1.7B |
+| `place` | boolean | Put the finished clip on the timeline at the playhead (default true). |
+| `at_seconds` | number | Where to place it, in seconds from the start of the timeline (default: the playhead). |
+| `wait_seconds` | number | Seconds to wait for the render before returning (default 90, max 600; through Lumen’s MCP server at most 15). If it is still running, poll get_job. |
 
 ## Timelines and footage
 

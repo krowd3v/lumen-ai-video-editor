@@ -249,7 +249,7 @@ The build produces a native `Lumen.app` and a DMG in `release/`. The app is ad-h
 
 #### Local Qwen3-TTS on Apple Silicon
 
-Open **Generate → Media → Voice → Qwen3-TTS · Local** and choose the folder containing `.qwen/bin/python` with MLX Audio and SoundFile installed. Place the MLX weights in that folder's `assets` directory with these names.
+Open **Integrations → Qwen3-TTS** and choose the folder containing `.qwen/bin/python` with MLX Audio and SoundFile installed. Place the MLX weights in that folder's `assets` directory with these names.
 
 | Folder | Checkpoint |
 | --- | --- |
@@ -257,7 +257,9 @@ Open **Generate → Media → Voice → Qwen3-TTS · Local** and choose the fold
 | `Qwen1.7` | [1.7B CustomVoice MLX 4-bit](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit) |
 | `QwenDesign` | [1.7B VoiceDesign MLX 4-bit](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit) |
 
-Choose a preset speaker in CustomVoice or describe a voice in VoiceDesign. The local runtime writes a WAV into project media. Use **Add at playhead** on the generation card to put it on the Voice track. Use Lumen's transcription action when you need timed captions.
+Choose **Make a voiceover**, then select a preset speaker in CustomVoice or describe a voice in VoiceDesign. The local runtime writes a WAV into project media. Use **Add at playhead** on the generation card to put it on the Voice track. Use Lumen's transcription action when you need timed captions.
+
+Copilot exposes [list_qwen_tts_voices](docs/AI-TOOLS.md#list_qwen_tts_voices) and [generate_qwen_voiceover](docs/AI-TOOLS.md#generate_qwen_voiceover). External agents can call the same tools through **Integrations → Lumen MCP server** using the endpoint and access token shown there.
 
 ## Documentation
 

@@ -6,6 +6,7 @@
  */
 import type { BridgeToolResult, Job, McpServerState } from '@shared/integrations'
 import { chartData, chartKind } from '@shared/motion'
+import { defaultQwenTtsModel, QWEN_TTS_INSTRUCTION_LIMIT, QWEN_TTS_LANGUAGES, QWEN_TTS_MODELS, QWEN_TTS_TEXT_LIMIT, QWEN_TTS_VOICES, type QwenTtsLanguage, type QwenTtsModel, type QwenTtsVoice } from '@shared/qwen-tts'
 import { commands, toolDefinitions, type CommandName } from '@/editor/commands'
 import { clipEnd, projectDuration } from '@/editor/ops'
 import { placeAsset } from '@/editor/placement'
@@ -23,7 +24,7 @@ import { isDirty, useSession } from '@/project/session'
 import { canTranscribe, ensureTranscripts, transcribeMedia, transcribers, type Transcriber } from '@/project/transcribe'
 import { useAi } from './ai'
 import { requestApproval } from './approvals'
-import { api, elevenMusic, elevenSfx, elevenSpeak, generateImage, generateVideo, importLink, loadGenModels, renderBlender, renderMotion, useGenModels, useIntegrations, type GenProvider } from './store'
+import { api, elevenMusic, elevenSfx, elevenSpeak, generateImage, generateVideo, importLink, loadGenModels, qwenSpeak, renderBlender, renderMotion, useGenModels, useIntegrations, type GenProvider } from './store'
 import { CONTROL_TOOLS } from './tools/control'
 import { emitToolImages, emitToolProgress } from './tools/events'
 import { FOOTAGE_TOOLS } from './tools/footage'
@@ -452,6 +453,55 @@ const INTEGRATION_TOOLS: AgentTool[] = [
       const voice = voices.find((v) => v.id === a.voice_id) ?? voices[0]
       if (!voice && typeof a.voice_id !== 'string') throw new Error('No ElevenLabs voices — connect ElevenLabs in Lumen first.')
       return runJob(() => elevenSpeak({ text: String(a.text), voiceId: String(a.voice_id ?? voice!.id), voiceName: voice?.name, modelId: typeof a.model === 'string' ? a.model : undefined }), a, ctx)
+    },
+  },
+  {
+    name: 'list_qwen_tts_voices',
+    description: 'List the installed local Qwen3-TTS models, preset speakers and languages. VoiceDesign creates a voice from a text description.',
+    inputSchema: obj({}),
+    run: async () => {
+      if (!api) throw new Error('Needs the desktop app.')
+      const { supported, models } = await api.qwenTts.state()
+      return {
+        supported,
+        connected: models.length > 0,
+        default_model: defaultQwenTtsModel(models) ?? null,
+        models: models.map((model) => ({
+          model, label: QWEN_TTS_MODELS[model],
+          voice: model === 'design-1.7b' ? 'description' : 'preset',
+          instructions: model === 'design-1.7b' ? 'required' : model === 'custom-1.7b' ? 'optional' : 'unavailable',
+        })),
+        voices: models.some((model) => model !== 'design-1.7b')
+          ? QWEN_TTS_VOICES.map((voice_id) => ({ voice_id, name: voice_id.replace('_', ' ') })) : [],
+        languages: models.length ? QWEN_TTS_LANGUAGES : [],
+      }
+    },
+  },
+  {
+    name: 'generate_qwen_voiceover',
+    description: 'Generate speech on this Mac with the connected Qwen3-TTS runtime. Adds a WAV to project media and places it on the Voice track by default. Call list_qwen_tts_voices for the available models and speakers.',
+    inputSchema: obj({
+      text: str(`Narration to speak, up to ${QWEN_TTS_TEXT_LIMIT} characters`, { maxLength: QWEN_TTS_TEXT_LIMIT }),
+      model: oneOf('Installed model (default: CustomVoice 1.7B when available)', Object.keys(QWEN_TTS_MODELS)),
+      voice_id: oneOf('CustomVoice preset speaker (default: Ryan)', QWEN_TTS_VOICES),
+      language: oneOf('Language of the narration (default: Auto)', QWEN_TTS_LANGUAGES),
+      instruction: str('Voice description for VoiceDesign, or optional delivery instructions for CustomVoice 1.7B', { maxLength: QWEN_TTS_INSTRUCTION_LIMIT }),
+      place: PLACE,
+      at_seconds: AT,
+      wait_seconds: WAIT,
+    }, ['text']),
+    run: async (a, ctx) => {
+      if (!api) throw new Error('Needs the desktop app.')
+      const { supported, models } = await api.qwenTts.state()
+      if (!supported) throw new Error('Local Qwen3-TTS requires Apple Silicon.')
+      if (!models.length) throw new Error('Connect a local model folder in Integrations › Qwen3-TTS.')
+      const model = (a.model ?? defaultQwenTtsModel(models)) as QwenTtsModel
+      if (!models.includes(model)) throw new Error('Choose an installed model from list_qwen_tts_voices.')
+      const text = typeof a.text === 'string' ? a.text : ''
+      const voice = (a.voice_id ?? 'Ryan') as QwenTtsVoice
+      const language = (a.language ?? 'Auto') as QwenTtsLanguage
+      const instruction = typeof a.instruction === 'string' ? a.instruction : ''
+      return runJob(() => qwenSpeak({ model, text, voice, language, instruction }), a, ctx)
     },
   },
   {

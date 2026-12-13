@@ -295,6 +295,11 @@ export async function chooseQwenTtsFolder() {
   useIntegrations.setState({ qwenTts: await api.qwenTts.chooseFolder() })
 }
 
+export async function disconnectQwenTts() {
+  if (!api) return
+  useIntegrations.setState({ qwenTts: await api.qwenTts.disconnect() })
+}
+
 export async function qwenSpeak(req: QwenTtsRequest) {
   if (!api) throw new Error('Needs the desktop app.')
   return track(await api.qwenTts.generate(req))

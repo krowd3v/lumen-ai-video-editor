@@ -2,7 +2,7 @@ import { AudioLines, Box, Clapperboard, FolderOpen, KeyRound, Plug, Sparkles, Tr
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { QWEN_TTS_INSTRUCTION_LIMIT, QWEN_TTS_LANGUAGES, QWEN_TTS_MODELS, QWEN_TTS_TEXT_LIMIT, QWEN_TTS_VOICES, type QwenTtsLanguage, type QwenTtsModel, type QwenTtsVoice } from '@shared/qwen-tts'
+import { QWEN_TTS_DEFAULT_MODEL, QWEN_TTS_INSTRUCTION_LIMIT, QWEN_TTS_LANGUAGES, QWEN_TTS_MODELS, QWEN_TTS_TEXT_LIMIT, QWEN_TTS_VOICES, type QwenTtsLanguage, type QwenTtsModel, type QwenTtsVoice } from '@shared/qwen-tts'
 import { AiSparkle } from '@/components/brand'
 import { Button, IconButton } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
@@ -14,7 +14,6 @@ import { missingFields, SchemaForm, schemaDefaults, type JsonSchema } from '@/fe
 import { useAi } from '@/integrations/ai'
 import {
   callTool,
-  chooseQwenTtsFolder,
   clearFinishedJobs,
   elevenMusic,
   elevenSfx,
@@ -119,10 +118,11 @@ function useGenerators(mode: Mode): Generator[] {
 
 function MediaGenerator() {
   const mode = useGenerate((s) => s.mode)
+  const voiceGenerator = useGenerate((s) => s.voiceGenerator)
   const setMode = (m: Mode) => useGenerate.setState({ mode: m })
   const generators = useGenerators(mode)
-  const [choice, setChoice] = useState<Record<Mode, string>>({ video: '', image: '', voice: '', music: '', sfx: '' })
-  const gen = generators.find((g) => g.id === choice[mode]) ?? generators[0]
+  const [choice, setChoice] = useState<Record<Exclude<Mode, 'voice'>, string>>({ video: '', image: '', music: '', sfx: '' })
+  const gen = generators.find((g) => g.id === (mode === 'voice' ? voiceGenerator : choice[mode])) ?? generators[0]
   const [prompt, setPrompt] = useState('')
   const [args, setArgs] = useState<Record<string, unknown>>({})
   const [busy, setBusy] = useState(false)
@@ -133,11 +133,10 @@ function MediaGenerator() {
   const [resolution, setResolution] = useState<'720p' | '1080p'>('720p')
   const [voiceId, setVoiceId] = useState('')
   const [voiceModel, setVoiceModel] = useState('eleven_multilingual_v2')
-  const [qwenChoice, setQwenChoice] = useState<QwenTtsModel>('custom-1.7b')
+  const [qwenChoice, setQwenChoice] = useState<QwenTtsModel>(QWEN_TTS_DEFAULT_MODEL)
   const [qwenLanguage, setQwenLanguage] = useState<QwenTtsLanguage>('Auto')
   const [qwenVoice, setQwenVoice] = useState<QwenTtsVoice>('Ryan')
   const [qwenInstructions, setQwenInstructions] = useState({ style: '', design: '' })
-  const [choosingQwenFolder, setChoosingQwenFolder] = useState(false)
   const [musicLength, setMusicLength] = useState(30)
   const [instrumental, setInstrumental] = useState(true)
   const [sfxLength, setSfxLength] = useState(0)
@@ -156,7 +155,8 @@ function MediaGenerator() {
     .sort((a, b) => b.startedAt - a.startedAt)
 
   const pick = (id: string) => {
-    setChoice((c) => ({ ...c, [mode]: id }))
+    if (mode === 'voice') useGenerate.setState({ voiceGenerator: id })
+    else setChoice((c) => ({ ...c, [mode]: id }))
     const g = generators.find((x) => x.id === id)
     setArgs(g?.type === 'mcp' ? schemaDefaults(g.tool.inputSchema as JsonSchema) : {})
   }
@@ -174,17 +174,6 @@ function MediaGenerator() {
   const qwenReady = Boolean(qwenModel) && !qwenRunning && prompt.trim().length <= QWEN_TTS_TEXT_LIMIT && (!qwenDesign || Boolean(qwenInstruction.trim()))
   const canSubmit = Boolean(gen) && !busy && (gen?.type === 'mcp' ? missingFields(schema, args).length === 0 : prompt.trim().length > 0)
     && (gen?.type !== 'qwen-tts' || qwenReady)
-
-  const selectQwenFolder = async () => {
-    setChoosingQwenFolder(true)
-    try {
-      await chooseQwenTtsFolder()
-    } catch (err) {
-      toast.error('Couldn’t open the Qwen3-TTS folder', { description: err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err) })
-    } finally {
-      setChoosingQwenFolder(false)
-    }
-  }
 
   const submit = async () => {
     if (!gen || !canSubmit) return
@@ -250,8 +239,8 @@ function MediaGenerator() {
 
         {gen?.type === 'qwen-tts' && (
           <div className="space-y-2">
-            <Button variant="secondary" size="sm" disabled={choosingQwenFolder} onClick={() => void selectQwenFolder()} title={qwen?.folder ?? undefined}>
-              <FolderOpen /> {qwenModel ? 'Change local model folder' : 'Choose local model folder'}
+            <Button variant="secondary" size="sm" onClick={() => openIntegrations('qwen-tts')}>
+              <FolderOpen /> {qwenModel ? 'Manage local models' : 'Connect local models'}
             </Button>
             {!qwenModel && <p className="text-xs text-fg-3">Select the folder containing the MLX runtime and Qwen3-TTS weights.</p>}
             {qwenModel && (
