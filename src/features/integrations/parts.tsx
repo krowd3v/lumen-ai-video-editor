@@ -243,6 +243,7 @@ export function RenderCard({ job }: { job: Job }) {
       </div>
       {running && <JobProgress job={job} compact />}
       {job.status === 'done' && <JobMedia job={job} single />}
+      {job.status === 'done' && Boolean(job.warnings?.length) && <ul className="mt-2 space-y-0.5 text-2xs leading-relaxed text-warn">{job.warnings?.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
       {job.status === 'done' && !job.assets?.length && job.result && (
         <div className="space-y-2">
           {job.result.links.map((link) => (

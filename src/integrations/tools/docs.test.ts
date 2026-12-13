@@ -29,6 +29,7 @@ const SECTION_OF: [RegExp, string][] = [
   [/^(get_storyboard|list_styles|apply_style|suggest_broll|get_brand_kit|apply_brand_kit)$/, 'Plan and style'],
   [/^comfyui_/, 'Generate and import'],
   [/^(list_qwen_tts_voices|generate_qwen_voiceover)$/, 'Generate and import'],
+  [/^(generate_motive_image|list_motive_images|import_motive_image)$/, 'Generate and import'],
 ]
 
 type Schema = {

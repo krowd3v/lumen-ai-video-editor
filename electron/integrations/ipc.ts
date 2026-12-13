@@ -7,6 +7,7 @@ import { cancelJob, listJobs } from './jobs'
 import { callToolForAgent, connectServer, disconnectServer, listServers, removeServer, saveServer, signOut, startToolCall } from './mcp'
 import { elevenLabsState, listVoices, music, setElevenLabsKey, soundEffect, speak, transcribe } from './elevenlabs'
 import { importUrl, reveal } from './media'
+import { generateMotiveImage, importMotiveImage, listMotiveImages, motiveState, openMotiveStudio } from './motive'
 import { chooseQwenTtsFolder, disconnectQwenTts, generateQwenTts, qwenTtsState } from './qwen-tts'
 import { bridgeState, regenerateToken, startBridge, stopBridge } from './server'
 import { forgetConversation, startAgentRun, stopAgentRun } from './ai/agent'
@@ -60,6 +61,11 @@ export function registerIntegrationIpc(isTrustedUrl: (url: string) => boolean) {
   handle(IPC.qwenTtsChooseFolder, chooseQwenTtsFolder)
   handle(IPC.qwenTtsDisconnect, disconnectQwenTts)
   handle(IPC.qwenTtsGenerate, generateQwenTts)
+  handle(IPC.motiveState, motiveState)
+  handle(IPC.motiveOpenStudio, openMotiveStudio)
+  handle(IPC.motiveHistory, (search?: string, limit?: number) => listMotiveImages(typeof search === 'string' ? search.slice(0, 200) : undefined, Number.isFinite(limit) ? limit : undefined))
+  handle(IPC.motiveImport, (id: string) => importMotiveImage(String(id)))
+  handle(IPC.motiveGenerate, generateMotiveImage)
 
   const provider = (id: unknown) => {
     if (!PROVIDERS.some((p) => p.id === id)) throw new Error('Unknown provider')

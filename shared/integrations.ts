@@ -5,6 +5,7 @@
  */
 import type { AgentEvent, AgentRunRequest, AttachmentContent, AttachmentInput, ChatAttachment, LocalAgentId, LocalAgentState, ModelInfo, ProviderId, ProviderState } from './ai'
 import type { ComfyAPI } from './comfyui'
+import type { MotiveArchiveImage, MotiveImageRequest, MotiveState } from './motive'
 import type { QwenTtsRequest, QwenTtsState } from './qwen-tts'
 import type { SkillDoc, SkillInfo, SkillSource } from './skills'
 
@@ -50,7 +51,7 @@ export interface GeneratedAsset {
 
 // ─── Jobs ────────────────────────────────────────────────────────────────
 
-export type IntegrationKind = 'blender' | 'hyperframes' | 'mcp' | 'elevenlabs' | 'qwen-tts' | 'ai' | 'comfyui'
+export type IntegrationKind = 'blender' | 'hyperframes' | 'mcp' | 'elevenlabs' | 'qwen-tts' | 'motive' | 'ai' | 'comfyui'
 
 // ─── Image & video generation (the user's OpenAI / Google keys) ──────────
 
@@ -86,6 +87,7 @@ export interface Job {
   progress: number
   message?: string
   assets?: GeneratedAsset[]
+  warnings?: string[]
   /** Files a job saved that aren't media the editor plays (ComfyUI's 3D models and data). */
   files?: { name: string; path: string }[]
   /** MCP tool calls keep their full result for the tool explorer; ComfyUI runs put the text they show here. */
@@ -259,6 +261,11 @@ export const IPC = {
   qwenTtsChooseFolder: 'lumen:qwen-tts:choose-folder',
   qwenTtsDisconnect: 'lumen:qwen-tts:disconnect',
   qwenTtsGenerate: 'lumen:qwen-tts:generate',
+  motiveState: 'lumen:motive:state',
+  motiveOpenStudio: 'lumen:motive:open-studio',
+  motiveHistory: 'lumen:motive:history',
+  motiveImport: 'lumen:motive:import',
+  motiveGenerate: 'lumen:motive:generate',
   aiProviders: 'lumen:ai:providers',
   aiSetProvider: 'lumen:ai:set-provider',
   aiModels: 'lumen:ai:models',
@@ -347,6 +354,13 @@ export interface IntegrationsAPI {
     chooseFolder(): Promise<QwenTtsState>
     disconnect(): Promise<QwenTtsState>
     generate(request: QwenTtsRequest): Promise<Job>
+  }
+  motive: {
+    state(): Promise<MotiveState>
+    openStudio(): Promise<MotiveState>
+    history(search?: string, limit?: number): Promise<MotiveArchiveImage[]>
+    importImage(id: string): Promise<GeneratedAsset>
+    generate(request: MotiveImageRequest): Promise<Job>
   }
   /** The Copilot's brains: model providers and the user's local agents. */
   ai: {

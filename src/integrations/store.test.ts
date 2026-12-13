@@ -17,6 +17,7 @@ vi.stubGlobal('window', {
       blender: { detect: async () => null },
       elevenlabs: { state: async () => ({ configured: false }) },
       qwenTts: { state: async () => ({ supported: false, folder: null, models: [] }) },
+      motive: { state: async () => ({ version: null, studioOnline: false }) },
       motion: {
         render: async () => {
           emit(started)

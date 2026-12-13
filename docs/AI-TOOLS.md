@@ -1,6 +1,6 @@
 # Lumen AI tools
 
-Every AI that works in Lumen — the Copilot's API models, your own Claude Code or Codex, and any agent connected to Lumen's MCP server — uses this same set of **159 tools**. This page is generated from the tool registry ([`src/integrations/agent-tools.ts`](../src/integrations/agent-tools.ts) and [`src/integrations/tools/`](../src/integrations/tools)).
+Every AI that works in Lumen — the Copilot's API models, your own Claude Code or Codex, and any agent connected to Lumen's MCP server — uses this same set of **162 tools**. This page is generated from the tool registry ([`src/integrations/agent-tools.ts`](../src/integrations/agent-tools.ts) and [`src/integrations/tools/`](../src/integrations/tools)).
 
 - **Times:** the helper tools take seconds; editor commands take integer frames at the project's fps (see `get_project`).
 - **Pictures:** `get_frame`, `get_contact_sheet`, `get_media_frames` and `get_editor_screenshot` return an image block along with JSON — over MCP as `image` content, and to the Copilot's models as real images.
@@ -16,7 +16,7 @@ Every AI that works in Lumen — the Copilot's API models, your own Claude Code 
 - [Act](#act) — 11 tools
 - [Smart edits](#smart-edits) — 17 tools
 - [Plan and style](#plan-and-style) — 6 tools
-- [Generate and import](#generate-and-import) — 24 tools
+- [Generate and import](#generate-and-import) — 27 tools
 - [Timelines and footage](#timelines-and-footage) — 8 tools
 - [Record](#record) — 9 tools
 - [Web, files and skills](#web-files-and-skills) — 8 tools
@@ -810,6 +810,42 @@ Generate speech on this Mac with the connected Qwen3-TTS runtime. Adds a WAV to 
 | `place` | boolean | Put the finished clip on the timeline at the playhead (default true). |
 | `at_seconds` | number | Where to place it, in seconds from the start of the timeline (default: the playhead). |
 | `wait_seconds` | number | Seconds to wait for the render before returning (default 90, max 600; through Lumen’s MCP server at most 15). If it is still running, poll get_job. |
+
+### `generate_motive_image`
+
+Generate images with Motive using the signed-in Codex account. Ordered project image references enable editing. All PNGs go into Media and Motive Studio history. The first is placed on the timeline by default.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `prompt` **(required)** | string | What to generate or change, up to 16,000 UTF-8 bytes |
+| `reference_asset_ids` | string[] | Up to five PNG, JPEG or WebP assets from get_project, in reference order |
+| `model` | string | Motive model name (default: gpt-image-2) |
+| `size` | string | Image dimensions such as 1536x1024 (default: auto) |
+| `quality` | `low` · `medium` · `high` · `auto` | Image quality (default: high) |
+| `background` | `transparent` · `opaque` · `auto` | Background (default: transparent) |
+| `count` | integer | Number of PNGs (default: 1) |
+| `place` | boolean | Put the finished clip on the timeline at the playhead (default true). |
+| `at_seconds` | number | Where to place it, in seconds from the start of the timeline (default: the playhead). |
+| `wait_seconds` | number | Seconds to wait for the render before returning (default 90, max 600; through Lumen’s MCP server at most 15). If it is still running, poll get_job. |
+
+### `list_motive_images`
+
+Find recent images in the running Motive Studio archive. Returns image IDs and basic metadata for import_motive_image.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `search` | string | Filter by prompt, filename or image ID |
+| `limit` | integer | Number of results (default: 20) |
+
+### `import_motive_image`
+
+Copy a Motive Studio image into the project’s media. Set place to true to add it to the timeline.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `image_id` **(required)** | string | Image ID returned by list_motive_images |
+| `place` | boolean | Place on the timeline (default: false) |
+| `at_seconds` | number | Where to place it, in seconds from the start of the timeline (default: the playhead). |
 
 ## Timelines and footage
 

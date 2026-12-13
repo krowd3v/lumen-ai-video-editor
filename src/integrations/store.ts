@@ -19,6 +19,7 @@ import type {
   VideoGenRequest,
 } from '@shared/integrations'
 import type { QwenTtsRequest, QwenTtsState } from '@shared/qwen-tts'
+import type { MotiveImageRequest, MotiveState } from '@shared/motive'
 import { dispatch, getProject } from '@/editor/store'
 import type { Asset } from '@/editor/types'
 import { speechAudio } from '@/engine/audio-engine'
@@ -42,6 +43,7 @@ interface IntegrationsState {
   hubFocus: string | null
   elevenlabs: { configured: boolean; keyHint?: string } | null
   qwenTts: QwenTtsState | null
+  motive: MotiveState | null
   voices: { id: string; name: string; category?: string; labels?: Record<string, string>; previewUrl?: string | null }[]
 }
 
@@ -56,6 +58,7 @@ export const useIntegrations = create<IntegrationsState>(() => ({
   hubFocus: null,
   elevenlabs: null,
   qwenTts: null,
+  motive: null,
   voices: [],
 }))
 
@@ -73,6 +76,7 @@ export function startIntegrations() {
   void api.mcp.list().then((list) => useIntegrations.setState({ servers: Object.fromEntries(list.map((s) => [s.config.id, s])) }))
   void refreshBlender()
   void api.qwenTts.state().then((qwenTts) => useIntegrations.setState({ qwenTts }))
+  void refreshMotive()
   void api.elevenlabs.state().then((elevenlabs) => {
     useIntegrations.setState({ elevenlabs })
     if (elevenlabs.configured) void loadVoices()
@@ -303,6 +307,26 @@ export async function disconnectQwenTts() {
 export async function qwenSpeak(req: QwenTtsRequest) {
   if (!api) throw new Error('Needs the desktop app.')
   return track(await api.qwenTts.generate(req))
+}
+
+export async function refreshMotive() {
+  if (!api) return
+  useIntegrations.setState({ motive: await api.motive.state() })
+}
+
+export async function openMotiveStudio() {
+  if (!api) return
+  useIntegrations.setState({ motive: await api.motive.openStudio() })
+}
+
+export async function importMotiveImage(id: string) {
+  if (!api) throw new Error('Needs the desktop app.')
+  return addGeneratedAsset(await api.motive.importImage(id))
+}
+
+export async function generateMotiveImage(req: MotiveImageRequest) {
+  if (!api) throw new Error('Needs the desktop app.')
+  return track(await api.motive.generate(req))
 }
 
 export async function elevenSfx(req: { prompt: string; durationSeconds?: number; loop?: boolean }) {

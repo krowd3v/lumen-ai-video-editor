@@ -1,4 +1,4 @@
-import { ArrowRight, AudioLines, BookOpen, Box, Clapperboard, ExternalLink, Film, LoaderCircle, LogOut, Plug, Plus, RefreshCw, Server, Sparkles, Terminal, Trash, Unplug, Waypoints, Workflow } from 'lucide-react'
+import { ArrowRight, AudioLines, BookOpen, Box, Clapperboard, ExternalLink, Film, Images, LoaderCircle, LogOut, Plug, Plus, RefreshCw, Server, Sparkles, Terminal, Trash, Unplug, Waypoints, Workflow } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { MCP_CATALOG, type McpCatalogEntry, type McpServerConfig, type McpServerState, type McpTool } from '@shared/integrations'
@@ -19,6 +19,7 @@ import { useGenerate } from '@/features/assets/generate-store'
 import { LocalAgentsPane, ModelsPane } from './AiPanes'
 import { ComfyUIPane } from './ComfyUIPane'
 import { ElevenLabsPane } from './ElevenLabsPane'
+import { MotivePane } from './MotivePane'
 import { QwenTtsPane } from './QwenTtsPane'
 import { SkillsPane } from './SkillsPane'
 import { useIngest } from '@/project/ingest'
@@ -26,7 +27,7 @@ import { IngestPane } from './IngestPane'
 import { Card, CopyField, IconTile, PaneHeader, STATUS_LABEL, StatusDot } from './parts'
 import { ToolList, ToolRunner } from './ToolRunner'
 
-type Selection = 'ai-models' | 'local-agents' | 'skills' | 'blender' | 'hyperframes' | 'comfyui' | 'elevenlabs' | 'qwen-tts' | 'agents' | 'ingest' | 'add' | `server:${string}` | `catalog:${string}`
+type Selection = 'ai-models' | 'local-agents' | 'skills' | 'blender' | 'hyperframes' | 'comfyui' | 'elevenlabs' | 'qwen-tts' | 'motive' | 'agents' | 'ingest' | 'add' | `server:${string}` | `catalog:${string}`
 
 export function IntegrationsHub() {
   const open = useIntegrations((s) => s.hubOpen)
@@ -67,6 +68,7 @@ function Sidebar({ selected, onSelect }: { selected: Selection; onSelect: (s: Se
   const available = useIntegrations((s) => s.available)
   const eleven = useIntegrations((s) => s.elevenlabs)
   const qwen = useIntegrations((s) => s.qwenTts)
+  const motive = useIntegrations((s) => s.motive)
   const comfy = useComfy((s) => s.status)
   const comfyWorkflows = useComfy((s) => s.workflows.length)
   const bridge = useBridge((s) => s.status)
@@ -121,6 +123,14 @@ function Sidebar({ selected, onSelect }: { selected: Selection; onSelect: (s: Se
         label="ComfyUI"
         hint={comfyWorkflows ? `${comfy?.connected && comfy.version ? `${comfy.version} · ` : ''}${comfyWorkflows} workflow${comfyWorkflows === 1 ? '' : 's'}` : comfy?.connected ? `${comfy.version ?? 'Connected'}` : 'Your workflows, your GPU'}
         status={comfy?.connected ? 'ready' : undefined}
+      />
+      <NavItem
+        active={selected === 'motive'}
+        onClick={() => onSelect('motive')}
+        icon={<IconTile tone="mcp" size="sm"><Images /></IconTile>}
+        label="Motive"
+        hint={motive?.studioOnline ? 'Studio connected' : motive?.version ? `motive ${motive.version}` : 'Images and reference edits'}
+        status={motive?.version || motive?.studioOnline ? 'ready' : undefined}
       />
       <NavItem
         active={selected === 'elevenlabs'}
@@ -241,6 +251,7 @@ function Detail({ selected, onSelect }: { selected: Selection; onSelect: (s: Sel
   if (selected === 'comfyui') return <ComfyUIPane />
   if (selected === 'elevenlabs') return <ElevenLabsPane />
   if (selected === 'qwen-tts') return <QwenTtsPane openMcp={() => onSelect('agents')} />
+  if (selected === 'motive') return <MotivePane openMcp={() => onSelect('agents')} />
   if (selected === 'agents') return <AgentsPane />
   if (selected === 'ingest') return <IngestPane />
   if (selected === 'add') return <AddServerPane onAdded={(id) => onSelect(`server:${id}`)} />

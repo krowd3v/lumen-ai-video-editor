@@ -261,6 +261,12 @@ Choose **Make a voiceover**, then select a preset speaker in CustomVoice or desc
 
 Copilot exposes [list_qwen_tts_voices](docs/AI-TOOLS.md#list_qwen_tts_voices) and [generate_qwen_voiceover](docs/AI-TOOLS.md#generate_qwen_voiceover). External agents can call the same tools through **Integrations → Lumen MCP server** using the endpoint and access token shown there.
 
+#### Motive and Motive Studio
+
+**Integrations → Motive** detects the installed `motive` command and Motive Studio on `127.0.0.1:4781`. Start or open Studio in the same pane to search its archive and import existing images. **Generate → Media → Image → Motive** uses your Codex sign-in to create images or edit up to five ordered references from project media. PNGs are saved to Lumen Media and the Motive archive.
+
+Copilot and Lumen’s MCP server expose [generate_motive_image](docs/AI-TOOLS.md#generate_motive_image), [list_motive_images](docs/AI-TOOLS.md#list_motive_images) and [import_motive_image](docs/AI-TOOLS.md#import_motive_image).
+
 ## Documentation
 
 - [AI tools reference](docs/AI-TOOLS.md) — every tool the AI can use, with parameters

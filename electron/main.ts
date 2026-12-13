@@ -12,6 +12,7 @@ import { initIngest, stopIngest } from './ingest'
 import { registerIntegrationIpc } from './integrations/ipc'
 import { registerJobListener } from './integrations/jobs'
 import { disconnectAll } from './integrations/mcp'
+import { stopMotiveJobs } from './integrations/motive'
 import { MEDIA_SCHEME } from './integrations/paths'
 import { stopQwenTts } from './integrations/qwen-tts'
 import { initBridge, stopBridge } from './integrations/server'
@@ -170,6 +171,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   stopCapture()
+  stopMotiveJobs()
   stopQwenTts()
   abortAllExports()
   void disconnectAll()

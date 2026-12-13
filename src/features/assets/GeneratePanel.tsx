@@ -2,6 +2,7 @@ import { AudioLines, Box, Clapperboard, FolderOpen, KeyRound, Plug, Sparkles, Tr
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { MOTIVE_MAX_IMAGES } from '@shared/motive'
 import { QWEN_TTS_DEFAULT_MODEL, QWEN_TTS_INSTRUCTION_LIMIT, QWEN_TTS_LANGUAGES, QWEN_TTS_MODELS, QWEN_TTS_TEXT_LIMIT, QWEN_TTS_VOICES, type QwenTtsLanguage, type QwenTtsModel, type QwenTtsVoice } from '@shared/qwen-tts'
 import { AiSparkle } from '@/components/brand'
 import { Button, IconButton } from '@/components/ui/button'
@@ -19,6 +20,7 @@ import {
   elevenSfx,
   elevenSpeak,
   generateImage,
+  generateMotiveImage,
   generateVideo,
   generatorTools,
   loadGenModels,
@@ -31,6 +33,7 @@ import {
 import { Generate3D } from './Generate3D'
 import { GenerateComfy } from './GenerateComfy'
 import { GenerateMotion } from './GenerateMotion'
+import { MotiveOptions, motiveReferences, type MotiveOptionsValue } from './MotiveOptions'
 import { useGenerate, type GenerateMode } from './generate-store'
 import { Chip, PanelHeader, SectionLabel } from './shared'
 
@@ -50,6 +53,7 @@ type Generator =
   | { id: string; type: 'model'; provider: GenProvider; model: string; label: string }
   | { id: 'elevenlabs'; type: 'elevenlabs'; label: string }
   | { id: 'qwen-tts'; type: 'qwen-tts'; label: string }
+  | { id: 'motive'; type: 'motive'; label: string }
   | { id: string; type: 'mcp'; serverId: string; label: string; tool: ReturnType<typeof generatorTools>[number]['tool'] }
 
 export function GeneratePanel() {
@@ -93,6 +97,7 @@ function useGenerators(mode: Mode): Generator[] {
   const servers = useIntegrations((s) => s.servers)
   const eleven = useIntegrations((s) => Boolean(s.elevenlabs?.configured))
   const qwenSupported = useIntegrations((s) => s.qwenTts?.supported)
+  const motiveVersion = useIntegrations((s) => s.motive?.version)
   const openai = Boolean(providers.openai?.configured)
   const gemini = Boolean(providers.gemini?.configured)
   useEffect(() => {
@@ -108,6 +113,7 @@ function useGenerators(mode: Mode): Generator[] {
     }
   } else if (eleven) out.push({ id: 'elevenlabs', type: 'elevenlabs', label: 'ElevenLabs' })
   if (mode === 'voice' && qwenSupported) out.push({ id: 'qwen-tts', type: 'qwen-tts', label: 'Qwen3-TTS · Local' })
+  if (mode === 'image' && motiveVersion) out.push({ id: 'motive', type: 'motive', label: 'Motive · GPT Image' })
   const media = mode === 'voice' ? /speech|voice|tts|narrat/ : mode === 'music' ? /music|song|audio/ : mode === 'sfx' ? /sound|sfx|audio|effect/ : mode === 'image' ? /image|picture|photo|flux|still/ : /video|animate|clip|motion|kling|veo|sora|runway|luma|hailuo/
   for (const t of generatorTools(servers)) {
     const text = `${t.tool.name} ${t.tool.title ?? ''} ${t.tool.description ?? ''}`.toLowerCase()
@@ -119,14 +125,18 @@ function useGenerators(mode: Mode): Generator[] {
 function MediaGenerator() {
   const mode = useGenerate((s) => s.mode)
   const voiceGenerator = useGenerate((s) => s.voiceGenerator)
+  const imageGenerator = useGenerate((s) => s.imageGenerator)
   const setMode = (m: Mode) => useGenerate.setState({ mode: m })
   const generators = useGenerators(mode)
-  const [choice, setChoice] = useState<Record<Exclude<Mode, 'voice'>, string>>({ video: '', image: '', music: '', sfx: '' })
-  const gen = generators.find((g) => g.id === (mode === 'voice' ? voiceGenerator : choice[mode])) ?? generators[0]
+  const [choice, setChoice] = useState<Record<Exclude<Mode, 'voice' | 'image'>, string>>({ video: '', music: '', sfx: '' })
+  const selectedGenerator = mode === 'voice' ? voiceGenerator : mode === 'image' ? imageGenerator : choice[mode]
+  const gen = generators.find((g) => g.id === selectedGenerator) ?? generators[0]
   const [prompt, setPrompt] = useState('')
   const [args, setArgs] = useState<Record<string, unknown>>({})
   const [busy, setBusy] = useState(false)
   const settings = useEditor((s) => s.project.settings)
+  const assets = useEditor((s) => s.project.assets)
+  const [motiveOptions, setMotiveOptions] = useState<MotiveOptionsValue>({ size: 'auto', quality: 'high', background: 'transparent', count: 1, referenceIds: [] })
   const projectAspect = settings.width > settings.height * 1.1 ? '16:9' : settings.height > settings.width * 1.1 ? '9:16' : '1:1'
   const [aspect, setAspect] = useState<'16:9' | '9:16' | '1:1'>(projectAspect)
   const [seconds, setSeconds] = useState(8)
@@ -151,11 +161,12 @@ function MediaGenerator() {
   const instructionKey = qwenDesign ? 'design' : 'style'
   const qwenInstruction = qwenInstructions[instructionKey]
   const jobs = Object.values(allJobs)
-    .filter((j) => j.integration === 'mcp' || j.integration === 'elevenlabs' || j.integration === 'qwen-tts' || j.integration === 'ai')
+    .filter((j) => j.integration === 'mcp' || j.integration === 'elevenlabs' || j.integration === 'qwen-tts' || j.integration === 'motive' || j.integration === 'ai')
     .sort((a, b) => b.startedAt - a.startedAt)
 
   const pick = (id: string) => {
     if (mode === 'voice') useGenerate.setState({ voiceGenerator: id })
+    else if (mode === 'image') useGenerate.setState({ imageGenerator: id })
     else setChoice((c) => ({ ...c, [mode]: id }))
     const g = generators.find((x) => x.id === id)
     setArgs(g?.type === 'mcp' ? schemaDefaults(g.tool.inputSchema as JsonSchema) : {})
@@ -174,6 +185,7 @@ function MediaGenerator() {
   const qwenReady = Boolean(qwenModel) && !qwenRunning && prompt.trim().length <= QWEN_TTS_TEXT_LIMIT && (!qwenDesign || Boolean(qwenInstruction.trim()))
   const canSubmit = Boolean(gen) && !busy && (gen?.type === 'mcp' ? missingFields(schema, args).length === 0 : prompt.trim().length > 0)
     && (gen?.type !== 'qwen-tts' || qwenReady)
+    && (gen?.type !== 'motive' || (Number.isInteger(motiveOptions.count) && motiveOptions.count >= 1 && motiveOptions.count <= MOTIVE_MAX_IMAGES))
 
   const submit = async () => {
     if (!gen || !canSubmit) return
@@ -181,7 +193,16 @@ function MediaGenerator() {
     try {
       const text = prompt.trim()
       if (gen.type === 'mcp') await callTool(gen.serverId, gen.tool.name, args)
-      else if (gen.type === 'qwen-tts') {
+      else if (gen.type === 'motive') {
+        const { referenceIds, ...options } = motiveOptions
+        const images = motiveReferences(assets)
+        const references = referenceIds.flatMap((id) => {
+          const asset = images.find((image) => image.id === id)
+          return asset?.source.type === 'file' ? [asset.source.url] : []
+        })
+        if (referenceIds.length !== references.length) throw new Error('Remove the references that are no longer in project media.')
+        await generateMotiveImage({ ...options, prompt: text, references })
+      } else if (gen.type === 'qwen-tts') {
         if (!qwenModel) return
         await qwenSpeak({ model: qwenModel, text, voice: qwenVoice, language: qwenLanguage, instruction: qwenModel === 'custom-0.6b' ? '' : qwenInstruction })
       } else if (gen.type === 'model') {
@@ -285,7 +306,8 @@ function MediaGenerator() {
               />
             </div>
 
-            {(mode === 'image' || mode === 'video') && (
+            {gen.type === 'motive' && <MotiveOptions value={motiveOptions} onChange={setMotiveOptions} images={motiveReferences(assets)} />}
+            {(mode === 'image' || mode === 'video') && gen.type !== 'motive' && (
               <Options label="Shape">
                 {(mode === 'image' ? (['16:9', '9:16', '1:1'] as const) : (['16:9', '9:16'] as const)).map((a) => (
                   <Chip key={a} active={aspect === a} onClick={() => setAspect(a)}>
@@ -364,7 +386,10 @@ function MediaGenerator() {
             Generate {mode === 'voice' ? 'voiceover' : mode === 'sfx' ? 'sound effect' : mode}
           </Button>
         )}
-        {gen && gen.type !== 'qwen-tts' && generators.length > 0 && (
+        {gen?.type === 'motive' && (
+          <button type="button" onClick={() => openIntegrations('motive')} className="px-1 text-2xs text-fg-4 hover:text-fg-2">Motive Studio and archive</button>
+        )}
+        {gen && gen.type !== 'qwen-tts' && gen.type !== 'motive' && generators.length > 0 && (
           <button type="button" onClick={() => openIntegrations(mode === 'image' || mode === 'video' ? 'ai-models' : 'elevenlabs')} className="px-1 text-2xs text-fg-4 hover:text-fg-2">
             Uses your own account · manage in Integrations
           </button>

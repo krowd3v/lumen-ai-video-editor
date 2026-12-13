@@ -6,6 +6,7 @@
  */
 import type { BridgeToolResult, Job, McpServerState } from '@shared/integrations'
 import { chartData, chartKind } from '@shared/motion'
+import { MOTIVE_BACKGROUNDS, MOTIVE_MAX_IMAGES, MOTIVE_MAX_REFERENCES, MOTIVE_QUALITIES, type MotiveImageRequest } from '@shared/motive'
 import { defaultQwenTtsModel, QWEN_TTS_INSTRUCTION_LIMIT, QWEN_TTS_LANGUAGES, QWEN_TTS_MODELS, QWEN_TTS_TEXT_LIMIT, QWEN_TTS_VOICES, type QwenTtsLanguage, type QwenTtsModel, type QwenTtsVoice } from '@shared/qwen-tts'
 import { commands, toolDefinitions, type CommandName } from '@/editor/commands'
 import { clipEnd, projectDuration } from '@/editor/ops'
@@ -24,12 +25,12 @@ import { isDirty, useSession } from '@/project/session'
 import { canTranscribe, ensureTranscripts, transcribeMedia, transcribers, type Transcriber } from '@/project/transcribe'
 import { useAi } from './ai'
 import { requestApproval } from './approvals'
-import { api, elevenMusic, elevenSfx, elevenSpeak, generateImage, generateVideo, importLink, loadGenModels, qwenSpeak, renderBlender, renderMotion, useGenModels, useIntegrations, type GenProvider } from './store'
+import { api, elevenMusic, elevenSfx, elevenSpeak, generateImage, generateMotiveImage, generateVideo, importLink, importMotiveImage, loadGenModels, qwenSpeak, renderBlender, renderMotion, useGenModels, useIntegrations, type GenProvider } from './store'
 import { CONTROL_TOOLS } from './tools/control'
 import { emitToolImages, emitToolProgress } from './tools/events'
 import { FOOTAGE_TOOLS } from './tools/footage'
 import { INSPECT_TOOLS } from './tools/inspect'
-import { bool, num, obj, oneOf, str, waitSeconds, withImages, WithImages, type AgentTool, type ToolContext, type ToolImage } from './tools/kit'
+import { assetById, bool, int, list, num, obj, oneOf, str, waitSeconds, withImages, WithImages, type AgentTool, type ToolContext, type ToolImage } from './tools/kit'
 import { VISION_TOOLS } from './tools/vision'
 import { BEAT_TOOLS } from './tools/beats'
 import { SKILL_TOOLS } from './tools/skills'
@@ -92,6 +93,7 @@ function jobReport(job: Job | undefined, placedClip?: string | null) {
     message: job.message,
     error: job.error,
     asset_ids: assetIds,
+    ...(job.warnings?.length ? { warnings: job.warnings } : {}),
     ...(placedClip ? { clip_id: placedClip } : {}),
     ...(job.files?.length ? { files: job.files.map((f) => f.path) } : {}),
     ...(job.result ? { text: job.result.text.join('\n').slice(0, 4000), links: job.result.links } : {}),
@@ -636,6 +638,58 @@ const INTEGRATION_TOOLS: AgentTool[] = [
     run: async (a, ctx) => {
       const pick = await pickGenerator('image', a.provider, a.model)
       return runJob(() => generateImage({ provider: pick.provider, model: pick.model, prompt: String(a.prompt), aspect: (typeof a.aspect === 'string' ? a.aspect : projectAspect()) as '16:9' | '9:16' | '1:1' }), a, ctx)
+    },
+  },
+  {
+    name: 'generate_motive_image',
+    description: 'Generate images with Motive using the signed-in Codex account. Ordered project image references enable editing. All PNGs go into Media and Motive Studio history. The first is placed on the timeline by default.',
+    inputSchema: obj({
+      prompt: str('What to generate or change, up to 16,000 UTF-8 bytes'),
+      reference_asset_ids: list('Up to five PNG, JPEG or WebP assets from get_project, in reference order', str('Project asset ID'), { maxItems: MOTIVE_MAX_REFERENCES }),
+      model: str('Motive model name (default: gpt-image-2)'),
+      size: str('Image dimensions such as 1536x1024 (default: auto)'),
+      quality: oneOf('Image quality (default: high)', MOTIVE_QUALITIES),
+      background: oneOf('Background (default: transparent)', MOTIVE_BACKGROUNDS),
+      count: int('Number of PNGs (default: 1)', { minimum: 1, maximum: MOTIVE_MAX_IMAGES }),
+      place: PLACE,
+      at_seconds: AT,
+      wait_seconds: WAIT,
+    }, ['prompt']),
+    run: async (a, ctx) => {
+      const ids = a.reference_asset_ids ?? []
+      if (!Array.isArray(ids) || ids.length > MOTIVE_MAX_REFERENCES || !ids.every((id) => typeof id === 'string')) throw new Error('Provide up to five project image asset IDs.')
+      const references = ids.map((id) => {
+        const asset = assetById(id)
+        if (asset.kind !== 'image' || asset.source.type !== 'file') throw new Error(`“${asset.name}” is not a still image file.`)
+        return asset.source.url
+      })
+      const request: MotiveImageRequest = {
+        prompt: typeof a.prompt === 'string' ? a.prompt : '', references,
+        model: a.model as MotiveImageRequest['model'], size: a.size as MotiveImageRequest['size'],
+        quality: a.quality as MotiveImageRequest['quality'], background: a.background as MotiveImageRequest['background'],
+        count: a.count as MotiveImageRequest['count'],
+      }
+      return runJob(() => generateMotiveImage(request), a, ctx)
+    },
+  },
+  {
+    name: 'list_motive_images',
+    description: 'Find recent images in the running Motive Studio archive. Returns image IDs and basic metadata for import_motive_image.',
+    inputSchema: obj({ search: str('Filter by prompt, filename or image ID'), limit: int('Number of results (default: 20)', { minimum: 1, maximum: 50 }) }),
+    run: async (a) => {
+      if (!api) throw new Error('Needs the desktop app.')
+      return { images: await api.motive.history(typeof a.search === 'string' ? a.search : undefined, typeof a.limit === 'number' ? a.limit : undefined) }
+    },
+  },
+  {
+    name: 'import_motive_image',
+    description: 'Copy a Motive Studio image into the project’s media. Set place to true to add it to the timeline.',
+    inputSchema: obj({ image_id: str('Image ID returned by list_motive_images'), place: bool('Place on the timeline (default: false)'), at_seconds: AT }, ['image_id']),
+    run: async (a) => {
+      const assetId = await importMotiveImage(typeof a.image_id === 'string' ? a.image_id : '')
+      const at = typeof a.at_seconds === 'number' ? Math.round(a.at_seconds * getProject().settings.fps) : usePlayback.getState().frame
+      const clipId = a.place === true ? placeAsset(assetId, at, { source: 'ai' }) : null
+      return { asset_id: assetId, clip_id: clipId }
     },
   },
   {

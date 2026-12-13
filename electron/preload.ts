@@ -61,6 +61,13 @@ const integrations: IntegrationsAPI = {
     disconnect: () => invoke(IPC.qwenTtsDisconnect),
     generate: (request) => invoke(IPC.qwenTtsGenerate, request),
   },
+  motive: {
+    state: () => invoke(IPC.motiveState),
+    openStudio: () => invoke(IPC.motiveOpenStudio),
+    history: (search, limit) => invoke(IPC.motiveHistory, search, limit),
+    importImage: (id) => invoke(IPC.motiveImport, id),
+    generate: (request) => invoke(IPC.motiveGenerate, request),
+  },
   elevenlabs: {
     state: () => invoke(IPC.elevenState),
     setKey: (key) => invoke(IPC.elevenSetKey, key),
