@@ -13,6 +13,7 @@ import { registerIntegrationIpc } from './integrations/ipc'
 import { registerJobListener } from './integrations/jobs'
 import { disconnectAll } from './integrations/mcp'
 import { MEDIA_SCHEME } from './integrations/paths'
+import { stopQwenTts } from './integrations/qwen-tts'
 import { initBridge, stopBridge } from './integrations/server'
 import { guardClose, projectFromArgv } from './project'
 import { initUpdater } from './updater'
@@ -169,6 +170,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   stopCapture()
+  stopQwenTts()
   abortAllExports()
   void disconnectAll()
   void stopBridge(false)

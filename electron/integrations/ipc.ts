@@ -7,6 +7,7 @@ import { cancelJob, listJobs } from './jobs'
 import { callToolForAgent, connectServer, disconnectServer, listServers, removeServer, saveServer, signOut, startToolCall } from './mcp'
 import { elevenLabsState, listVoices, music, setElevenLabsKey, soundEffect, speak, transcribe } from './elevenlabs'
 import { importUrl, reveal } from './media'
+import { chooseQwenTtsFolder, generateQwenTts, qwenTtsState } from './qwen-tts'
 import { bridgeState, regenerateToken, startBridge, stopBridge } from './server'
 import { forgetConversation, startAgentRun, stopAgentRun } from './ai/agent'
 import { attachmentContent, readAttachment, removeAttachment, saveAttachment } from './ai/attachments'
@@ -55,6 +56,9 @@ export function registerIntegrationIpc(isTrustedUrl: (url: string) => boolean) {
   handle(IPC.mediaReveal, (url: string) => reveal(String(url)))
   handle(IPC.jobsList, () => listJobs())
   handle(IPC.jobsCancel, (id: string) => cancelJob(String(id)))
+  handle(IPC.qwenTtsState, qwenTtsState)
+  handle(IPC.qwenTtsChooseFolder, chooseQwenTtsFolder)
+  handle(IPC.qwenTtsGenerate, generateQwenTts)
 
   const provider = (id: unknown) => {
     if (!PROVIDERS.some((p) => p.id === id)) throw new Error('Unknown provider')

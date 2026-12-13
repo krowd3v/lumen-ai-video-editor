@@ -1,7 +1,8 @@
-import { AudioLines, Box, Clapperboard, KeyRound, Plug, Sparkles, Trash, Workflow } from 'lucide-react'
+import { AudioLines, Box, Clapperboard, FolderOpen, KeyRound, Plug, Sparkles, Trash, Workflow } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { QWEN_TTS_INSTRUCTION_LIMIT, QWEN_TTS_LANGUAGES, QWEN_TTS_MODELS, QWEN_TTS_TEXT_LIMIT, QWEN_TTS_VOICES, type QwenTtsLanguage, type QwenTtsModel, type QwenTtsVoice } from '@shared/qwen-tts'
 import { AiSparkle } from '@/components/brand'
 import { Button, IconButton } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
@@ -13,6 +14,7 @@ import { missingFields, SchemaForm, schemaDefaults, type JsonSchema } from '@/fe
 import { useAi } from '@/integrations/ai'
 import {
   callTool,
+  chooseQwenTtsFolder,
   clearFinishedJobs,
   elevenMusic,
   elevenSfx,
@@ -22,6 +24,7 @@ import {
   generatorTools,
   loadGenModels,
   openIntegrations,
+  qwenSpeak,
   useGenModels,
   useIntegrations,
   type GenProvider,
@@ -47,6 +50,7 @@ const PROVIDER_NAME: Record<GenProvider, string> = { openai: 'OpenAI', gemini: '
 type Generator =
   | { id: string; type: 'model'; provider: GenProvider; model: string; label: string }
   | { id: 'elevenlabs'; type: 'elevenlabs'; label: string }
+  | { id: 'qwen-tts'; type: 'qwen-tts'; label: string }
   | { id: string; type: 'mcp'; serverId: string; label: string; tool: ReturnType<typeof generatorTools>[number]['tool'] }
 
 export function GeneratePanel() {
@@ -89,6 +93,7 @@ function useGenerators(mode: Mode): Generator[] {
   const models = useGenModels((s) => s.models)
   const servers = useIntegrations((s) => s.servers)
   const eleven = useIntegrations((s) => Boolean(s.elevenlabs?.configured))
+  const qwenSupported = useIntegrations((s) => s.qwenTts?.supported)
   const openai = Boolean(providers.openai?.configured)
   const gemini = Boolean(providers.gemini?.configured)
   useEffect(() => {
@@ -103,6 +108,7 @@ function useGenerators(mode: Mode): Generator[] {
       for (const model of models[provider]?.[mode] ?? []) out.push({ id: `${provider}/${model}`, type: 'model', provider, model, label: `${PROVIDER_NAME[provider]} · ${model}` })
     }
   } else if (eleven) out.push({ id: 'elevenlabs', type: 'elevenlabs', label: 'ElevenLabs' })
+  if (mode === 'voice' && qwenSupported) out.push({ id: 'qwen-tts', type: 'qwen-tts', label: 'Qwen3-TTS · Local' })
   const media = mode === 'voice' ? /speech|voice|tts|narrat/ : mode === 'music' ? /music|song|audio/ : mode === 'sfx' ? /sound|sfx|audio|effect/ : mode === 'image' ? /image|picture|photo|flux|still/ : /video|animate|clip|motion|kling|veo|sora|runway|luma|hailuo/
   for (const t of generatorTools(servers)) {
     const text = `${t.tool.name} ${t.tool.title ?? ''} ${t.tool.description ?? ''}`.toLowerCase()
@@ -127,16 +133,26 @@ function MediaGenerator() {
   const [resolution, setResolution] = useState<'720p' | '1080p'>('720p')
   const [voiceId, setVoiceId] = useState('')
   const [voiceModel, setVoiceModel] = useState('eleven_multilingual_v2')
+  const [qwenChoice, setQwenChoice] = useState<QwenTtsModel>('custom-1.7b')
+  const [qwenLanguage, setQwenLanguage] = useState<QwenTtsLanguage>('Auto')
+  const [qwenVoice, setQwenVoice] = useState<QwenTtsVoice>('Ryan')
+  const [qwenInstructions, setQwenInstructions] = useState({ style: '', design: '' })
+  const [choosingQwenFolder, setChoosingQwenFolder] = useState(false)
   const [musicLength, setMusicLength] = useState(30)
   const [instrumental, setInstrumental] = useState(true)
   const [sfxLength, setSfxLength] = useState(0)
   const [loop, setLoop] = useState(false)
   const voices = useIntegrations((s) => s.voices)
+  const qwen = useIntegrations((s) => s.qwenTts)
   const allJobs = useIntegrations((s) => s.jobs)
   const genModels = useGenModels((s) => s.models)
   const voice = voices.find((v) => v.id === voiceId) ?? voices[0]
+  const qwenModel = qwen?.models.includes(qwenChoice) ? qwenChoice : qwen?.models[0]
+  const qwenDesign = qwenModel === 'design-1.7b'
+  const instructionKey = qwenDesign ? 'design' : 'style'
+  const qwenInstruction = qwenInstructions[instructionKey]
   const jobs = Object.values(allJobs)
-    .filter((j) => j.integration === 'mcp' || j.integration === 'elevenlabs' || j.integration === 'ai')
+    .filter((j) => j.integration === 'mcp' || j.integration === 'elevenlabs' || j.integration === 'qwen-tts' || j.integration === 'ai')
     .sort((a, b) => b.startedAt - a.startedAt)
 
   const pick = (id: string) => {
@@ -154,7 +170,21 @@ function MediaGenerator() {
   }, [gen?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const schema = (gen?.type === 'mcp' ? gen.tool.inputSchema : {}) as JsonSchema
+  const qwenRunning = jobs.some((job) => job.integration === 'qwen-tts' && job.status === 'running')
+  const qwenReady = Boolean(qwenModel) && !qwenRunning && prompt.trim().length <= QWEN_TTS_TEXT_LIMIT && (!qwenDesign || Boolean(qwenInstruction.trim()))
   const canSubmit = Boolean(gen) && !busy && (gen?.type === 'mcp' ? missingFields(schema, args).length === 0 : prompt.trim().length > 0)
+    && (gen?.type !== 'qwen-tts' || qwenReady)
+
+  const selectQwenFolder = async () => {
+    setChoosingQwenFolder(true)
+    try {
+      await chooseQwenTtsFolder()
+    } catch (err) {
+      toast.error('Couldn’t open the Qwen3-TTS folder', { description: err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err) })
+    } finally {
+      setChoosingQwenFolder(false)
+    }
+  }
 
   const submit = async () => {
     if (!gen || !canSubmit) return
@@ -162,15 +192,18 @@ function MediaGenerator() {
     try {
       const text = prompt.trim()
       if (gen.type === 'mcp') await callTool(gen.serverId, gen.tool.name, args)
-      else if (gen.type === 'model') {
+      else if (gen.type === 'qwen-tts') {
+        if (!qwenModel) return
+        await qwenSpeak({ model: qwenModel, text, voice: qwenVoice, language: qwenLanguage, instruction: qwenModel === 'custom-0.6b' ? '' : qwenInstruction })
+      } else if (gen.type === 'model') {
         if (mode === 'image') await generateImage({ provider: gen.provider, model: gen.model, prompt: text, aspect })
         else await generateVideo({ provider: gen.provider, model: gen.model, prompt: text, aspect: aspect === '1:1' ? '16:9' : aspect, seconds, resolution: gen.provider === 'gemini' ? resolution : undefined })
-      } else if (mode === 'voice') {
+      } else if (gen.type === 'elevenlabs' && mode === 'voice') {
         if (!voice) throw new Error('No ElevenLabs voices found on your account.')
         await elevenSpeak({ text, voiceId: voice.id, voiceName: voice.name, modelId: voiceModel })
       } else if (mode === 'music') await elevenMusic({ prompt: text, lengthSeconds: musicLength, instrumental })
       else await elevenSfx({ prompt: text, durationSeconds: sfxLength || undefined, loop })
-      if (gen.type !== 'mcp') setPrompt('')
+      if (gen.type !== 'mcp' && gen.type !== 'qwen-tts') setPrompt('')
     } catch (err) {
       toast.error('Couldn’t start the generation', { description: err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err) })
     } finally {
@@ -215,10 +248,41 @@ function MediaGenerator() {
           </div>
         )}
 
-        {gen && gen.type !== 'mcp' && (
+        {gen?.type === 'qwen-tts' && (
+          <div className="space-y-2">
+            <Button variant="secondary" size="sm" disabled={choosingQwenFolder} onClick={() => void selectQwenFolder()} title={qwen?.folder ?? undefined}>
+              <FolderOpen /> {qwenModel ? 'Change local model folder' : 'Choose local model folder'}
+            </Button>
+            {!qwenModel && <p className="text-xs text-fg-3">Select the folder containing the MLX runtime and Qwen3-TTS weights.</p>}
+            {qwenModel && (
+              <div className="space-y-2">
+                <Select aria-label="Qwen model" value={qwenModel} onChange={setQwenChoice} size="md" className="w-full"
+                  options={(Object.keys(QWEN_TTS_MODELS) as QwenTtsModel[]).map((value) => ({ value, label: QWEN_TTS_MODELS[value], disabled: !qwen?.models.includes(value) }))} />
+                <div className={qwenDesign ? 'grid' : 'grid grid-cols-2 gap-2'}>
+                  {!qwenDesign && <Select aria-label="Qwen speaker" value={qwenVoice} onChange={setQwenVoice} size="md" options={QWEN_TTS_VOICES.map((value) => ({ value, label: value.replace('_', ' ') }))} />}
+                  <Select aria-label="Qwen language" value={qwenLanguage} onChange={setQwenLanguage} size="md" options={QWEN_TTS_LANGUAGES.map((value) => ({ value, label: value === 'Auto' ? 'Auto language' : value }))} />
+                </div>
+                {qwenModel !== 'custom-0.6b' && (
+                  <textarea
+                    aria-label={qwenDesign ? 'Voice description' : 'Delivery instructions'}
+                    placeholder={qwenDesign ? 'Describe the voice, accent and delivery…' : 'Delivery instructions (optional)…'}
+                    value={qwenInstruction}
+                    onChange={(e) => setQwenInstructions((prev) => ({ ...prev, [instructionKey]: e.target.value }))}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    maxLength={QWEN_TTS_INSTRUCTION_LIMIT}
+                    rows={2}
+                    className="w-full resize-none rounded-lg bg-white/[0.045] p-2 text-sm text-fg outline-none placeholder:text-fg-4 focus-visible:ring-2 focus-visible:ring-accent/60"
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {gen && gen.type !== 'mcp' && (gen.type !== 'qwen-tts' || qwenModel) && (
           <>
             <div className="ring-ai rounded-xl bg-white/[0.035] p-2.5">
               <textarea
+                aria-label={mode === 'voice' ? 'Narration text' : undefined}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 onKeyDown={(e) => {
@@ -226,6 +290,7 @@ function MediaGenerator() {
                   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void submit()
                 }}
                 rows={4}
+                maxLength={gen.type === 'qwen-tts' ? QWEN_TTS_TEXT_LIMIT : undefined}
                 placeholder={PLACEHOLDER[mode]}
                 className="w-full resize-none bg-transparent text-sm leading-relaxed text-fg outline-none placeholder:text-fg-4"
               />
@@ -258,7 +323,7 @@ function MediaGenerator() {
                 ))}
               </Options>
             )}
-            {mode === 'voice' && (
+            {mode === 'voice' && gen.type === 'elevenlabs' && (
               <div className="grid grid-cols-[1fr_auto] gap-2">
                 <Select aria-label="Voice" value={voice?.id ?? ''} onChange={setVoiceId} size="md" options={voices.map((v) => ({ value: v.id, label: `${v.name}${v.labels?.accent ? ` · ${v.labels.accent}` : ''}` }))} />
                 <Select
@@ -304,13 +369,13 @@ function MediaGenerator() {
           </>
         )}
 
-        {gen && (
+        {gen && (gen.type !== 'qwen-tts' || qwenModel) && (
           <Button variant="ai" size="lg" className="w-full" disabled={!canSubmit} onClick={() => void submit()}>
             <AiSparkle className="!size-4 [&_path]:fill-current" />
             Generate {mode === 'voice' ? 'voiceover' : mode === 'sfx' ? 'sound effect' : mode}
           </Button>
         )}
-        {gen && generators.length > 0 && (
+        {gen && gen.type !== 'qwen-tts' && generators.length > 0 && (
           <button type="button" onClick={() => openIntegrations(mode === 'image' || mode === 'video' ? 'ai-models' : 'elevenlabs')} className="px-1 text-2xs text-fg-4 hover:text-fg-2">
             Uses your own account · manage in Integrations
           </button>

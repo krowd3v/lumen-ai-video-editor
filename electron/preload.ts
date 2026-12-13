@@ -55,6 +55,11 @@ const integrations: IntegrationsAPI = {
     list: () => invoke(IPC.jobsList),
     cancel: (id) => invoke(IPC.jobsCancel, id),
   },
+  qwenTts: {
+    state: () => invoke(IPC.qwenTtsState),
+    chooseFolder: () => invoke(IPC.qwenTtsChooseFolder),
+    generate: (request) => invoke(IPC.qwenTtsGenerate, request),
+  },
   elevenlabs: {
     state: () => invoke(IPC.elevenState),
     setKey: (key) => invoke(IPC.elevenSetKey, key),

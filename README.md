@@ -247,6 +247,18 @@ npm run dist:mac
 
 The build produces a native `Lumen.app` and a DMG in `release/`. The app is ad-hoc signed for local use and has automatic updates disabled. Per-app audio capture and click tracking require the Windows capture helper.
 
+#### Local Qwen3-TTS on Apple Silicon
+
+Open **Generate → Media → Voice → Qwen3-TTS · Local** and choose the folder containing `.qwen/bin/python` with MLX Audio and SoundFile installed. Place the MLX weights in that folder's `assets` directory with these names.
+
+| Folder | Checkpoint |
+| --- | --- |
+| `Qwen0.6` | [0.6B CustomVoice MLX 4-bit](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-4bit) |
+| `Qwen1.7` | [1.7B CustomVoice MLX 4-bit](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit) |
+| `QwenDesign` | [1.7B VoiceDesign MLX 4-bit](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit) |
+
+Choose a preset speaker in CustomVoice or describe a voice in VoiceDesign. The local runtime writes a WAV into project media. Use **Add at playhead** on the generation card to put it on the Voice track. Use Lumen's transcription action when you need timed captions.
+
 ## Documentation
 
 - [AI tools reference](docs/AI-TOOLS.md) — every tool the AI can use, with parameters

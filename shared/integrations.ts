@@ -5,6 +5,7 @@
  */
 import type { AgentEvent, AgentRunRequest, AttachmentContent, AttachmentInput, ChatAttachment, LocalAgentId, LocalAgentState, ModelInfo, ProviderId, ProviderState } from './ai'
 import type { ComfyAPI } from './comfyui'
+import type { QwenTtsRequest, QwenTtsState } from './qwen-tts'
 import type { SkillDoc, SkillInfo, SkillSource } from './skills'
 
 // ─── Generated media ─────────────────────────────────────────────────────
@@ -49,7 +50,7 @@ export interface GeneratedAsset {
 
 // ─── Jobs ────────────────────────────────────────────────────────────────
 
-export type IntegrationKind = 'blender' | 'hyperframes' | 'mcp' | 'elevenlabs' | 'ai' | 'comfyui'
+export type IntegrationKind = 'blender' | 'hyperframes' | 'mcp' | 'elevenlabs' | 'qwen-tts' | 'ai' | 'comfyui'
 
 // ─── Image & video generation (the user's OpenAI / Google keys) ──────────
 
@@ -254,6 +255,9 @@ export const IPC = {
   elevenSfx: 'lumen:eleven:sfx',
   elevenMusic: 'lumen:eleven:music',
   elevenTranscribe: 'lumen:eleven:transcribe',
+  qwenTtsState: 'lumen:qwen-tts:state',
+  qwenTtsChooseFolder: 'lumen:qwen-tts:choose-folder',
+  qwenTtsGenerate: 'lumen:qwen-tts:generate',
   aiProviders: 'lumen:ai:providers',
   aiSetProvider: 'lumen:ai:set-provider',
   aiModels: 'lumen:ai:models',
@@ -336,6 +340,11 @@ export interface IntegrationsAPI {
     music(req: { prompt: string; lengthSeconds: number; instrumental?: boolean }): Promise<Job>
     /** Scribe transcription of a WAV the editor extracted; the job carries the transcript. */
     transcribe(wav: ArrayBuffer, name: string, languageCode?: string): Promise<Job>
+  }
+  qwenTts: {
+    state(): Promise<QwenTtsState>
+    chooseFolder(): Promise<QwenTtsState>
+    generate(request: QwenTtsRequest): Promise<Job>
   }
   /** The Copilot's brains: model providers and the user's local agents. */
   ai: {
