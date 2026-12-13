@@ -59,7 +59,8 @@
     "preview:web": "vite preview --mode web",
     "build:helper": "node scripts/build-capture-helper.mjs",
     "pack": "npm run build && npm run build:helper && install-electron && electron-builder --dir --publish never",
-    "dist": "npm run build && npm run build:helper && install-electron && electron-builder --win nsis --publish never"
+    "dist": "npm run build && npm run build:helper && install-electron && electron-builder --win nsis --publish never",
+    "dist:mac": "npm run build && install-electron && electron-builder --mac --publish never"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.60",
@@ -145,15 +146,6 @@
       "!**/{test,tests,__tests__,docs,example,examples}/**"
     ],
     "asar": true,
-    "extraResources": [
-      {
-        "from": "native/bin",
-        "to": "bin",
-        "filter": [
-          "*.exe"
-        ]
-      }
-    ],
     "publish": [
       {
         "provider": "github",
@@ -171,10 +163,24 @@
         "ext": "lumen",
         "name": "Lumen Project",
         "description": "Lumen video project",
-        "icon": "icon.ico",
         "role": "Editor"
       }
     ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.video",
+      "icon": "build/icon.png",
+      "artifactName": "Lumen-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false,
+      "publish": null,
+      "extendInfo": {
+        "NSAudioCaptureUsageDescription": "Lumen can include system audio in a recording.",
+        "NSCameraUsageDescription": "Lumen can include your camera in a recording.",
+        "NSMicrophoneUsageDescription": "Lumen can include your microphone in a recording."
+      }
+    },
     "win": {
       "target": [
         {
@@ -186,7 +192,16 @@
       ],
       "icon": "build/icon.ico",
       "executableName": "Lumen",
-      "artifactName": "Lumen-Setup-${version}.${ext}"
+      "artifactName": "Lumen-Setup-${version}.${ext}",
+      "extraResources": [
+        {
+          "from": "native/bin",
+          "to": "bin",
+          "filter": [
+            "*.exe"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,

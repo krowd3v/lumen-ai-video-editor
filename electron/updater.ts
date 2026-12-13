@@ -54,13 +54,13 @@ export function friendly(err: unknown) {
   return message.split('\n')[0].slice(0, 240)
 }
 
-/** Starts watching for updates. Development builds report "unsupported" (only an installed app updates itself). */
+/** Starts watching for updates. The default release feed currently ships Windows installers. */
 export function initUpdater(getWindow: () => BrowserWindow | null) {
   window = getWindow
   if (started) return
   started = true
   const feed = process.env.LUMEN_UPDATE_URL
-  if (!app.isPackaged && !feed) {
+  if ((!app.isPackaged || process.platform === 'darwin') && !feed) {
     set({ status: 'unsupported' })
     return
   }

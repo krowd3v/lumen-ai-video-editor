@@ -219,7 +219,7 @@ Optional: [Blender](https://www.blender.org/download/) 4.2+ for 3D renders. Ever
 
 ## Build from source
 
-You need Windows 10/11 and [Node.js](https://nodejs.org/) 24.
+For a Windows build, use Windows 10/11 and [Node.js](https://nodejs.org/) 24.
 
 ```bash
 git clone https://github.com/Mas-inx/lumen-ai-video-editor.git
@@ -235,6 +235,17 @@ npm run dev      # the app, with hot reload
 | `npm test` | Unit tests (Vitest) |
 | `npm run typecheck` | TypeScript, renderer and main process |
 | `npm run dist` | Windows installer in `release/` |
+
+### Build locally on macOS
+
+Run these commands from this checkout on a Mac with Node.js 24 or newer.
+
+```bash
+npm ci
+npm run dist:mac
+```
+
+The build produces a native `Lumen.app` and a DMG in `release/`. The app is ad-hoc signed for local use and has automatic updates disabled. Per-app audio capture and click tracking require the Windows capture helper.
 
 ## Documentation
 
